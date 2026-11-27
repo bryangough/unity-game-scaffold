@@ -43,6 +43,29 @@ namespace GameScaffold.Editor
         public static string ApkName => SafeName + ".apk";
         public static string BundleName => SafeName + ".aab";
 
+        /// <summary>Shaders looked up by name at run time (the board's marks, the bursts): always in the build.</summary>
+        public static readonly string[] RuntimeShaders = { "Universal Render Pipeline/Unlit" };
+
+        /// <summary>Adds a shader to Graphics Settings' Always Included Shaders if it is not there; true when it is there
+        /// afterwards. Written and saved at once, so the build that follows sees it.</summary>
+        public static bool AlwaysInclude(string name)
+        {
+            Shader shader = Shader.Find(name);
+            if (shader == null) { Debug.LogError($"[Build] shader '{name}' not found"); return false; }
+            var settings = AssetDatabase.LoadAssetAtPath<UnityEngine.Rendering.GraphicsSettings>("ProjectSettings/GraphicsSettings.asset");
+            if (settings == null) { Debug.LogError("[Build] GraphicsSettings.asset not found"); return false; }
+            var so = new SerializedObject(settings);
+            SerializedProperty list = so.FindProperty("m_AlwaysIncludedShaders");
+            for (int i = 0; i < list.arraySize; i++)
+                if (list.GetArrayElementAtIndex(i).objectReferenceValue == shader) return true;
+            list.InsertArrayElementAtIndex(list.arraySize);
+            list.GetArrayElementAtIndex(list.arraySize - 1).objectReferenceValue = shader;
+            so.ApplyModifiedPropertiesWithoutUndo();
+            AssetDatabase.SaveAssets();
+            Debug.Log($"[Build] '{name}' added to Always Included Shaders");
+            return true;
+        }
+
         /// <summary>The web build should stay under this for a quick load on a phone (the shipped games held 10–15 MB).</summary>
         public const float WebBudgetMB = 25f;
 
@@ -102,6 +125,9 @@ namespace GameScaffold.Editor
                     break;
                 case BuildTarget.WebGL:
                     WebSize.ApplyWebPlayer(); // Brotli with the fallback, wasm built for size, the page template
+                    // the page's title and loading screen show the game's name (GameInfo.Title), not the product name, which
+                    // also names the Editor's save and stays put
+                    PlayerSettings.SetTemplateCustomValue("GAME_TITLE", GameInfo.Title);
                     PlayerSettings.SetManagedStrippingLevel(named, ManagedStrippingLevel.High);
                     PlayerSettings.SetIl2CppCodeGeneration(named, Il2CppCodeGeneration.OptimizeSize);
                     path = Path.Combine(Root, "WebGL");
@@ -110,6 +136,9 @@ namespace GameScaffold.Editor
                     path = Path.Combine(Root, target.ToString());
                     break;
             }
+            // shaders the game finds by name at run time (Shader.Find): a build only carries what something references,
+            // and the first web build threw on a missing one (no enemies, no guide, no top bar)
+            foreach (string sh in RuntimeShaders) AlwaysInclude(sh);
             WebSize.ApplyTextures();        // our own art's caps, every platform
             TextureCaps.ApplyFor(target);   // third-party textures the build reaches, for this platform
             MeshCaps.Apply();               // and their meshes

@@ -8,7 +8,7 @@
          frame. Sharpness capped at 2x. The canvas takes focus on load and on every tap, so keys work inside an iframe.
          Restyle with the variables below; a landscape game sets --aspect to 16 / 9. From the stealth game. -->
     <meta name="viewport" content="width=device-width, height=device-height, initial-scale=1.0, user-scalable=no, viewport-fit=cover">
-    <title>{{{ PRODUCT_NAME }}}</title>
+    <title>{{{ GAME_TITLE }}}</title>
     <link rel="icon" href="data:,">
     <style>
       :root {
@@ -36,7 +36,7 @@
   <body>
     <div id="frame">
       <canvas id="unity-canvas" tabindex="-1"></canvas>
-      <div id="loading"><h1>{{{ PRODUCT_NAME }}}</h1><div id="bar"><div id="fill"></div></div></div>
+      <div id="loading"><h1>{{{ GAME_TITLE }}}</h1><div id="bar"><div id="fill"></div></div></div>
       <div id="warning"></div>
     </div>
     <script>

@@ -60,6 +60,13 @@ they could be.
   and renders, but with no Game view the player loop barely ticks (frame 4 after 120 editor ticks; `Time.captureDeltaTime`
   does not help). `tools/unity_batch.py capture` is good for "does the scene open and draw"; anything that must run
   needs the real Editor. Use `-nographics` for compile, tests and builds (faster), never for a capture.
+- **A flat board needs its own camera.** The scaffold's scene camera is tilted 60° (0, 12, −7) for a 3D sample. A
+  game drawn on the z = 0 plane under it came out at half height and every tap landed on the wrong tile; it looked
+  like a capture bug for a day, and the replay lost every level until `GameScene` pointed the camera straight at the
+  board (Five Turns, 2026-11-25). A replay that loses every level is the cheapest way to find this.
+- **A hint shown behind the title screen is spent.** The scene builds the current level under the title; a one-time
+  hint fired from `Start` was marked seen before anyone saw it. Show openings and hints the first frame
+  `Shell.Playing` is true.
 - **Colours are sRGB, lighting is linear.** A material colour of 0.2 is 0.03 once lit, so "dark grey" primitives
   read as near-black. Keep albedos roughly in the 0.3–0.9 range and let the light do the darkening.
 - **Plans come from a compiled list, never from solving at Play start.** A replay that solved every level on the
@@ -115,6 +122,14 @@ they could be.
   keeps the app key; a lost upload key can be reset through support.
 - **Texture caps belong in a build step**, not in importers: the next build puts them back if someone changes an
   importer by hand.
+- **A shader found by name is missing from a build.** `Shader.Find` works in the Editor for every shader, but a build
+  only carries what something references: Five Bells' first web build threw in `Start` (`ArgumentNullException ...
+  shader`) and drew no enemies, no guide and no top bar, though the Editor was fine even on the WebGL platform. The
+  build step now adds each run-time shader to Always Included Shaders (`PhoneBuilds.RuntimeShaders`). To see a web
+  build's console without a phone, drive headless Chrome over the DevTools protocol (a page load, real-time waits,
+  clicks, screenshots, console lines): the stalled headless `--screenshot` never gets past loading.
+- **A fresh device skips the start screen by default** (`Shell.NewPlayerStartsInPlay`): a game whose start screen is
+  part of the welcome turns it off, or the owner's first build "didn't start on the main page".
 
 ## From the duel game and the slope game
 
@@ -186,6 +201,49 @@ they could be.
 - **The web page is part of the game.** Unity's default page put a footer under the canvas that pushed it 19 px out
   of itch's 800-tall frame, and keys did nothing until the player clicked into the iframe: the scaffold's template
   (`Assets/WebGLTemplates/Game`) fixes both. Leave itch's "start on page load" off: the click lets sound play at once.
+
+## From the tactics game (a hundred levels made by a bot and a search)
+
+- **"Every unit must be needed" leaves no room for a mistake.** The level check refused a level the bot could win
+  with one unit type taken away. Each level then had exactly one way through: random play won 0 to 2 times in 300 on
+  the last six, and the owner could not finish them. Taking one enemy out made a unit "spare" and the check refused
+  that too. Give the check a per-level waiver from the start (`slack`), and report a forgiveness number beside pass
+  or fail (wins out of 300 random plays), with a floor as well as a ceiling.
+- **A search makes levels that pass, not levels that are good.** A hill-climb toward "passes, ends late, needs every
+  unit" filled a quarter of the game with levels whose best line was to fire no shot at all. Draft the levels that
+  teach by hand around one idea and let the search only repair them; count the degenerate answers (a par of 0) in the
+  report; lay the chapter finales out by hand.
+- **A bot that looks one turn ahead cannot value a setup move.** A bridge over a river two tiles wide was worth
+  nothing to it until the second tile, so it never laid the first. Either score the setup (the game counts a
+  soldier's walk to a town in steps when a sapper is on the board) or design inside what the bot can see, and write
+  the limit down.
+- **One new option for a unit re-opens every level it stands in.** A one-tap swap, a step after a shot, a wider dig:
+  each broke 10 to 19 of 100 levels (the bot found a shorter win, or a unit turned spare) and cost a search of an hour
+  and a 20-minute replay. Batch rule changes, then validate once; say the cost before building the rule.
+- **Never let a map character double as a comment mark.** Helper scripts skipped lines starting with `#`; `#` was
+  also woods, and a level lost a row without any error. A comment is `# ` with the space, or a character no map uses,
+  and a level is counted to its eight rows wherever it is written.
+- **One tap, one meaning.** A tile that was both a move and an action was decided by a hidden rule (tap the unit
+  twice), then by a second rule for one unit. Into the Breach's answer was right from the start: a tap always moves,
+  the action is armed by a named button, a tap on a tile that can only be an action still acts. Build it with the
+  first unit that targets empty ground.
+- **Sounds: recorded, and measured.** The owner turned down a synthesized set twice ("too midi"). Beeps of 20 to 50
+  ms that were still near their peak 2 ms before the end read as "cut off"; a half-second explosion had no tail.
+  Start from recorded foley, check each clip's length and its last milliseconds before importing, and build a page
+  that plays the picks so the owner chooses by ear: picking by file name took four rounds.
+- **Web music scheduled before the first tap never plays.** A browser starts no sound until the page is touched;
+  `Sfx` now starts the music again on the first tap's sound. The first build with real music also found the packer's
+  output folder gone (a refresh drops an empty folder) and 22 kHz stems encoded at 16 kbps. A path that has "not yet
+  been tried end to end" is a task, not a note.
+- **A menu item that builds reports success whatever happened.** The call returned at once with "executed"; the
+  build had thrown. Read the build's own log line and the output files' times, and do not start a build in the same
+  breath as leaving Play mode.
+- **Two sessions in one working tree collide.** A second agent re-laid thirty levels while the first was committing.
+  `git status` and a read of the diff before every commit; commit only your own files; say what you found.
+- **An importer that is run again must give the same bytes, or be run for one piece.** Re-cutting the atlases to add
+  two units changed every tile sheet. Restore what you did not mean to change and keep only the piece you added.
+- **Scripts you will need again live in the repo.** The headless browser check sat in a temp folder for two days
+  (`tools/web_check.py` now): load a web build, click, read the console, take shots.
 
 ## Working with the owner
 

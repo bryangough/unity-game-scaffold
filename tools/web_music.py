@@ -31,8 +31,11 @@ def encode(src, dst, kbps):
     info = sf.info(src)
     # soundfile cannot resample, so the source rate is kept; its MP3 quality is a 0..1 compression level, not a
     # bitrate (0.95 lands near 40 kbps mono at 32 kHz, a little over at 44.1 / 48 kHz)
+    # At 22 kHz (music is shrunk to that on import) 0.95 gives 16 kbps, which warbles: 0.8 gives 40 kbps there
+    # (measured 2026-11-27 on the first build with real music).
+    level = 0.8 if info.samplerate < 30000 else 0.95
     with sf.SoundFile(dst, "w", samplerate=info.samplerate, channels=1, format="MP3",
-                      subtype="MPEG_LAYER_III", bitrate_mode="CONSTANT", compression_level=0.95) as out:
+                      subtype="MPEG_LAYER_III", bitrate_mode="CONSTANT", compression_level=level) as out:
         for block in sf.blocks(src, blocksize=8192, always_2d=True):
             out.write(block.mean(axis=1))  # stereo to mono
 

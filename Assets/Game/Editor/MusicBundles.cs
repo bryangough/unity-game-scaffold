@@ -64,6 +64,9 @@ namespace GameScaffold.Editor
                     "~128 kbps AAC, about three times the size. Optional: put ffmpeg on PATH or pip install soundfile.");
             }
 
+            // the refresh that imports the web stems drops a folder that is still empty: make sure it is there (found on
+            // the first build with real music, 2026-11-27: "The output path ... doesn't exist")
+            Directory.CreateDirectory(OutDir);
             AssetBundleManifest m = BuildPipeline.BuildAssetBundles(OutDir, builds.ToArray(), BuildAssetBundleOptions.ChunkBasedCompression, target);
             if (m == null) { Debug.LogError($"[Music] bundles failed for {target}"); return false; }
 

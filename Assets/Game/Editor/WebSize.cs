@@ -77,6 +77,9 @@ namespace GameScaffold.Editor
             PlayerSettings.WebGL.decompressionFallback = true;
             UnityEditor.WebGL.UserBuildSettings.codeOptimization = UnityEditor.WebGL.WasmCodeOptimization.DiskSizeLTO;
             PlayerSettings.WebGL.template = "PROJECT:Game";
+            // the build's files named by their contents: a browser cannot run new code against an old cached data file
+            // (Five Bells' second web build drew magenta marks and no enemies on a phone that kept the first one's data)
+            PlayerSettings.WebGL.nameFilesAsHashes = true;
             // only the size of an itch.io embed: the page itself fills whatever frame it is given
             PlayerSettings.defaultWebScreenWidth = 450;
             PlayerSettings.defaultWebScreenHeight = 800;

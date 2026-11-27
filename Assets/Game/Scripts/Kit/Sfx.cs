@@ -340,8 +340,17 @@ namespace GameScaffold
             s.lastPlayed[(int)id] = now;
             AudioClip clip = e.clips[Random.Range(0, e.clips.Length)];
             if (clip == null) return;
-            AudioSource src = s.pool[s.next];
-            s.next = (s.next + 1) % s.pool.Length;
+            if (id == Id.Click || id == Id.Step || id == Id.Back) s.GestureSeen();
+            // a voice that has finished, if there is one: a busy moment's taps and hits do not cut a tail short (the
+            // tactics game, 2026-11-26: "the explosion and click feel cutoff"); else the oldest, as before
+            int pick = s.next;
+            for (int k = 0; k < s.pool.Length; k++)
+            {
+                int i = (s.next + k) % s.pool.Length;
+                if (!s.pool[i].isPlaying) { pick = i; break; }
+            }
+            AudioSource src = s.pool[pick];
+            s.next = (pick + 1) % s.pool.Length;
             src.pitch = Mathf.Clamp(pitch * (1f + Random.Range(-e.pitchJitter, e.pitchJitter)), 0.3f, 3f);
             src.volume = Mathf.Clamp01(volume * e.volume);
             src.clip = clip;
@@ -403,9 +412,42 @@ namespace GameScaffold
             }
         }
 
+        // A browser starts no sound before the page is touched, and music scheduled before that never plays (the tactics
+        // game's first web build with real music, 2026-11-27: "I don't hear music in the webgl build"). So the first
+        // sound a tap makes, or the audio clock starting to run after standing still, starts the music again from the top.
+        private bool gestureSeen;
+        private double lastDsp;
+        private float dspStill;
+
+        private void GestureSeen()
+        {
+            if (gestureSeen) return;
+            gestureSeen = true;
+#if UNITY_WEBGL && !UNITY_EDITOR
+            StartCoroutine(RestartMusicSoon());
+#endif
+        }
+
+        private System.Collections.IEnumerator RestartMusicSoon()
+        {
+            yield return new WaitForSecondsRealtime(0.3f);
+            string id = wantedMusic;
+            if (id == null) yield break;
+            foreach (AudioSource m in music) m.Stop();
+            musicEntry = null;
+            Debug.Log($"[Sfx] music {id} started again after the first tap");
+            PlayMusic(id, 0.8f);
+        }
+
         private void Update()
         {
             AudioListener.volume = Progress.Current.Sound ? 1f : 0f;
+#if UNITY_WEBGL && !UNITY_EDITOR
+            double dsp = AudioSettings.dspTime;
+            if (dsp == lastDsp) dspStill += Time.unscaledDeltaTime;
+            else { if (dspStill > 0.5f && !gestureSeen) GestureSeen(); dspStill = 0f; }
+            lastDsp = dsp;
+#endif
             UpdateMusic();
             if (byId != null) UpdateLoops();
         }

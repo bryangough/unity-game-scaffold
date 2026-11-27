@@ -109,6 +109,7 @@ namespace GameScaffold.Editor
             BuildTargetGroup group = BuildPipeline.GetBuildTargetGroup(target);
             NamedBuildTarget named = NamedBuildTarget.FromBuildTargetGroup(group);
             string path;
+            PlayerSettings.insecureHttpOption = InsecureHttpOption.NotAllowed; // the phones' default; the web case below opens it
             switch (target)
             {
                 case BuildTarget.iOS:
@@ -128,6 +129,11 @@ namespace GameScaffold.Editor
                     // the page's title and loading screen show the game's name (GameInfo.Title), not the product name, which
                     // also names the Editor's save and stays put
                     PlayerSettings.SetTemplateCustomValue("GAME_TITLE", GameInfo.Title);
+                    // A web build fetches its own files (the music bundles) from wherever the page was served. Over plain
+                    // http (a LAN address, a test server) Unity refuses: "Insecure connection not allowed", and the music
+                    // never loads (the tactics game, 2026-11-27; 127.0.0.1 is exempt, so a local check passed). The page's
+                    // own origin is as safe as the page: allowed for the web build only.
+                    PlayerSettings.insecureHttpOption = InsecureHttpOption.AlwaysAllowed;
                     PlayerSettings.SetManagedStrippingLevel(named, ManagedStrippingLevel.High);
                     PlayerSettings.SetIl2CppCodeGeneration(named, Il2CppCodeGeneration.OptimizeSize);
                     path = Path.Combine(Root, "WebGL");
